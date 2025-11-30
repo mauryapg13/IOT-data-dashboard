@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+pymongo
+pydantic
+requests
+pandas
+numpy
+scipy
+matplotlib
+seaborn
+streamlit
