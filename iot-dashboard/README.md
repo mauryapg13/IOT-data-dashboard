@@ -145,12 +145,37 @@ Now, you can open your web browser and navigate to the URL provided by Streamlit
 
 ---
 
-## Analytics Module
+## Code Structure
 
-The `backend/analytics.py` module provides helper functions for data analysis:
+This project is organized into three main components: a simulator, a backend, and a frontend.
 
-- `aggregate_data(df, freq)`: Resamples the data to a specified frequency (e.g., '1T' for 1 minute) and calculates aggregate statistics (mean, min, max, std, count).
-- `summary_statistics(df)`: Computes the overall summary statistics for the dataset.
+### 1. Simulator (`simulator/`)
+
+-   **`simulator.py`**: This script is responsible for generating realistic sensor data for multiple IoT devices at once.
+    -   It uses Python's `threading` to simulate two devices (`sim01` and `sim02`) concurrently.
+    -   A `Device` class holds the state for each device, including which sensors it has.
+    -   Data is generated using a "random walk" approach, making the time-series data smooth and realistic.
+    -   Luminosity is simulated on a day/night cycle using a sine wave.
+
+### 2. Backend (`backend/`)
+
+-   **`main.py`**: This is the core of the backend, built using the **FastAPI** framework. It defines the API endpoints that the simulator sends data to and the frontend retrieves data from.
+    -   `POST /data`: Receives sensor data from the simulators.
+    -   `GET /latest`: Provides the most recent sensor data to the frontend.
+-   **`schemas.py`**: Contains the **Pydantic** data models. These models define the expected structure and data types for incoming sensor data, ensuring that all data is validated before being processed. The fields are optional to support devices with different sensor configurations.
+-   **`db.py`**: This file manages all interactions with the **MongoDB** database. It contains functions for inserting new sensor data and querying for the latest records.
+-   **`analytics.py`**: A module for performing data analysis. It includes functions for aggregating data over time (`aggregate_data`) and detecting anomalies using statistical methods (`detect_anomalies_zscore`).
+-   **`clear_db.py`**: A utility script to clear all sensor data from the database, which is useful for starting a fresh simulation.
+
+### 3. Frontend (`frontend/`)
+
+-   **`dashboard.py`**: This is the entire user interface, built with the **Streamlit** framework.
+    -   It periodically fetches the latest data from the backend's `/latest` endpoint.
+    -   It uses `pandas` to process and filter the data based on user selections in the sidebar (device ID, date range).
+    -   Live metrics are displayed in cards at the top of the dashboard.
+    -   Time-series graphs are plotted for each sensor using `seaborn` and `matplotlib`.
+    -   Anomalies are detected on the fly using the **IQR (Interquartile Range)** method and are marked with an 'X' on the graphs. The sensitivity of this detection can be adjusted with a sidebar slider.
+    -   Provides an option to download the raw data as a CSV file.
 
 ---
 

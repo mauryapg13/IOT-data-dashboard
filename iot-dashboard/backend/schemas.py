@@ -1,9 +1,13 @@
 from pydantic import BaseModel
 from datetime import datetime
+from typing import Optional
 
 class SensorData(BaseModel):
     timestamp: datetime
+    device_id: str
     temperature: float
-    humidity: float
-    air_quality: float
-    device_id: str = 'sim01'
+    humidity: Optional[float] = None
+    air_quality: Optional[float] = None
+    luminosity: Optional[float] = None
+
+
