@@ -6,26 +6,46 @@ import numpy as np
 URL = "http://localhost:8000/data"
 
 # --- Configuration for Realistic Data Generation ---
-# Using normal distribution to simulate more realistic sensor data
-# (values tend to cluster around a mean)
-TEMP_CONFIG = {"mean": 25, "std_dev": 5, "min": 10, "max": 40}
-HUMIDITY_CONFIG = {"mean": 55, "std_dev": 15, "min": 20, "max": 90}
-AIR_QUALITY_CONFIG = {"mean": 80, "std_dev": 40, "min": 0, "max": 300} # Represents a generic AQI
+TEMP_CONFIG = {"mean": 25, "std_dev": 0.2, "min": 10, "max": 40}
+HUMIDITY_CONFIG = {"mean": 55, "std_dev": 0.5, "min": 20, "max": 90}
+AIR_QUALITY_CONFIG = {"mean": 80, "std_dev": 2.0, "min": 0, "max": 300} # Represents a generic AQI
 DEVICE_ID = "sim01"
 # --- End of Configuration ---
 
-def generate_sensor_value(config: dict) -> float:
-    """Generates a single sensor value from a normal distribution and clips it to a min/max range."""
-    value = np.random.normal(loc=config["mean"], scale=config["std_dev"])
-    clipped_value = np.clip(value, config["min"], config["max"])
+# --- Initial State ---
+# Start the simulation with values at their mean.
+current_temp = TEMP_CONFIG["mean"]
+current_humidity = HUMIDITY_CONFIG["mean"]
+current_air_quality = AIR_QUALITY_CONFIG["mean"]
+# --- End of Initial State ---
+
+def generate_next_value(current_value: float, config: dict) -> float:
+    """
+    Generates the next sensor value by taking a small 'random walk' from the current value.
+    This creates a smoother, more realistic time series.
+    """
+    # Generate a small, random step from a normal distribution centered at 0
+    step = np.random.normal(loc=0, scale=config["std_dev"])
+    
+    # Add the step to the current value
+    next_value = current_value + step
+    
+    # Ensure the value stays within the defined min/max bounds
+    clipped_value = np.clip(next_value, config["min"], config["max"])
+    
     return round(clipped_value, 2)
 
 while True:
+    # Update each sensor value based on its previous state
+    current_temp = generate_next_value(current_temp, TEMP_CONFIG)
+    current_humidity = generate_next_value(current_humidity, HUMIDITY_CONFIG)
+    current_air_quality = generate_next_value(current_air_quality, AIR_QUALITY_CONFIG)
+
     data = {
         "timestamp": datetime.utcnow().isoformat(),
-        "temperature": generate_sensor_value(TEMP_CONFIG),
-        "humidity": generate_sensor_value(HUMIDITY_CONFIG),
-        "air_quality": generate_sensor_value(AIR_QUALITY_CONFIG),
+        "temperature": current_temp,
+        "humidity": current_humidity,
+        "air_quality": current_air_quality,
         "device_id": DEVICE_ID
     }
 
@@ -39,4 +59,3 @@ while True:
         print(f"Error sending data: {e}")
 
     time.sleep(2)
-
