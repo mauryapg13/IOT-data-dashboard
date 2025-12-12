@@ -45,6 +45,7 @@ def show_dashboard():
         date_range = st.sidebar.date_input("Select Date Range", [min_date, max_date])
 
         smoothing_window = st.sidebar.slider("Smoothing Window (for Rolling Average)", 1, 50, 5)
+        iqr_multiplier = st.sidebar.slider("IQR Multiplier for Anomaly Detection", 1.0, 3.0, 1.5, 0.1)
 
         filtered_df = df[df['device_id'].isin(selected_devices)]
         if len(date_range) == 2:
@@ -68,8 +69,8 @@ def show_dashboard():
                 metric_df = filtered_df[['timestamp', 'device_id', metric]].copy()
                 metric_df['rolling_avg'] = metric_df.groupby('device_id')[metric].transform(lambda x: x.rolling(window=smoothing_window).mean())
                 
-                anomaly_threshold = {'temperature': 32, 'humidity': 75, 'air_quality': 100}
-                plot_metric(metric_df, metric, anomaly_threshold[metric])
+                anomalies = detect_anomalies_iqr(metric_df, metric, iqr_multiplier)
+                plot_metric(metric_df, metric, anomalies)
 
             st.header("Raw Data")
             st.dataframe(filtered_df)
@@ -106,11 +107,23 @@ def fetch_data():
         st.error(f"An error occurred while fetching data from the backend: {e}")
         return pd.DataFrame()
 
-def plot_metric(df, metric, anomaly_threshold):
+def detect_anomalies_iqr(df: pd.DataFrame, metric: str, iqr_multiplier: float = 1.5) -> pd.DataFrame:
+    """
+    Detects anomalies in a specific metric using the Interquartile Range (IQR) method.
+    """
+    Q1 = np.percentile(df[metric], 25)
+    Q3 = np.percentile(df[metric], 75)
+    IQR = Q3 - Q1
+    lower_bound = Q1 - (iqr_multiplier * IQR)
+    upper_bound = Q3 + (iqr_multiplier * IQR)
+    
+    anomalies = df[(df[metric] < lower_bound) | (df[metric] > upper_bound)]
+    return anomalies
+
+def plot_metric(df, metric, anomalies):
     fig, ax = plt.subplots(figsize=(12, 6))
     sns.lineplot(data=df, x='timestamp', y=metric, hue='device_id', ax=ax, alpha=0.5)
     
-    anomalies = df[df[metric] > anomaly_threshold]
     if not anomalies.empty:
         sns.scatterplot(data=anomalies, x='timestamp', y=metric, hue='device_id', ax=ax, color='red', s=100, legend=False, marker='X')
 
